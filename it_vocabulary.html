@@ -1,0 +1,247 @@
+<!DOCTYPE html>
+<html lang="ja">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>IT Vocabulary</title>
+<style>
+:root { font-family: system-ui, -apple-system, "Segoe UI", sans-serif; color:#172033; background:#f4f6fa; }
+* { box-sizing:border-box; }
+body { margin:0; }
+header { background:#172b4d; color:white; padding:22px max(20px, calc((100% - 920px)/2)); }
+header h1 { margin:0; font-size:1.55rem; }
+header p { margin:5px 0 0; color:#d5deee; font-size:.9rem; }
+main { max-width:920px; margin:24px auto; padding:0 18px 48px; }
+.tabs { display:flex; gap:8px; margin-bottom:18px; flex-wrap:wrap; }
+button, select, input, textarea { font:inherit; }
+button { border:0; border-radius:9px; padding:10px 15px; cursor:pointer; background:#e4e9f2; color:#172033; }
+button.primary { background:#2457c5; color:white; }
+button.active { background:#172b4d; color:white; }
+button:disabled { opacity:.45; cursor:not-allowed; }
+.panel { background:white; border:1px solid #e1e6ef; border-radius:14px; padding:20px; box-shadow:0 4px 14px #1a2b4d0a; }
+.stats { display:grid; grid-template-columns:repeat(3,1fr); gap:10px; margin-bottom:16px; }
+.stat { background:#f2f5fa; padding:14px; border-radius:10px; }
+.stat strong { display:block; font-size:1.5rem; }
+.stat span { color:#667085; font-size:.82rem; }
+.muted { color:#667085; }
+.tag { display:inline-block; background:#eaf0ff; color:#244b9b; border-radius:99px; padding:4px 9px; font-size:.78rem; }
+.question { min-height:145px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:22px 8px; }
+.question h2 { font-size:clamp(1.6rem,5vw,2.35rem); margin:12px 0; overflow-wrap:anywhere; }
+.answer { background:#f2f5fa; padding:16px; border-radius:10px; line-height:1.7; margin:10px 0 16px; white-space:pre-wrap; }
+.actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
+.row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
+.row > * { flex:1; min-width:140px; }
+label { display:block; font-size:.88rem; font-weight:600; margin:12px 0 6px; }
+input, select, textarea { width:100%; border:1px solid #cbd3df; border-radius:8px; padding:10px; background:white; }
+textarea { min-height:90px; resize:vertical; }
+.card-list { display:grid; gap:9px; margin-top:14px; }
+.card-item { border:1px solid #e1e6ef; border-radius:10px; padding:12px; display:flex; justify-content:space-between; gap:12px; align-items:center; }
+.card-item small { color:#667085; display:block; margin-top:4px; }
+.card-item button { padding:7px 10px; }
+.hidden { display:none; }
+.notice { padding:12px; background:#fff7df; border-radius:9px; color:#72520b; font-size:.9rem; }
+@media(max-width:560px) { .stats { grid-template-columns:1fr 1fr; } .panel { padding:15px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>IT Vocabulary</h1>
+  <p>IT・情報処理の知識を、少しずつ確実に。</p>
+</header>
+<main>
+  <nav class="tabs">
+    <button class="active" data-tab="study">学習する</button>
+    <button data-tab="manage">問題を管理</button>
+  </nav>
+
+  <section id="study">
+    <div class="stats">
+      <div class="stat"><strong id="totalCount">0</strong><span>登録問題数</span></div>
+      <div class="stat"><strong id="correctCount">0</strong><span>累計正解数</span></div>
+      <div class="stat"><strong id="rate">—</strong><span>正答率</span></div>
+    </div>
+    <div class="panel">
+      <div class="row">
+        <select id="categoryFilter" aria-label="分野で絞り込む">
+          <option value="all">すべての分野</option>
+          <option>コンピュータ・ハードウェア</option>
+          <option>OS・Linux</option>
+          <option>ネットワーク</option>
+          <option>データベース・SQL</option>
+          <option>プログラミング・情報処理</option>
+        </select>
+        <select id="mode">
+          <option value="all">すべて出題</option>
+          <option value="weak">苦手問題のみ</option>
+        </select>
+        <button id="nextBtn" class="primary">次の問題</button>
+      </div>
+      <div class="question">
+        <span id="categoryTag" class="tag">準備中</span>
+        <h2 id="questionText">問題を登録してください</h2>
+        <p id="questionNumber" class="muted"></p>
+      </div>
+      <div id="answerBox" class="answer hidden"></div>
+      <div class="actions">
+        <button id="showBtn" class="primary">答えを見る</button>
+        <button id="wrongBtn" disabled>不正解・復習</button>
+        <button id="rightBtn" disabled>正解</button>
+      </div>
+      <p id="feedback" class="muted" style="text-align:center;margin-bottom:0"></p>
+    </div>
+  </section>
+
+  <section id="manage" class="hidden">
+    <div class="panel">
+      <h2 style="margin-top:0">問題を追加</h2>
+      <form id="cardForm">
+        <label for="category">分野</label>
+        <select id="category" required>
+          <option>コンピュータ・ハードウェア</option>
+          <option>OS・Linux</option>
+          <option>ネットワーク</option>
+          <option>データベース・SQL</option>
+          <option>プログラミング・情報処理</option>
+        </select>
+        <label for="question">問題・用語</label>
+        <input id="question" placeholder="例：chmodとは何か？" required>
+        <label for="answer">解答・説明</label>
+        <textarea id="answer" placeholder="ファイルやディレクトリのアクセス権限を変更するコマンド。" required></textarea>
+        <div class="actions" style="justify-content:flex-start">
+          <button class="primary" type="submit">問題を登録する</button>
+        </div>
+      </form>
+    </div>
+    <div class="panel" style="margin-top:14px">
+      <div class="row">
+        <h2 style="margin:0">登録済みの問題</h2>
+        <button id="exportBtn">JSONを書き出す</button>
+      </div>
+      <div id="cardList" class="card-list"></div>
+    </div>
+  </section>
+</main>
+<script>
+const STORAGE_KEY = "itVocabularyCards_v1";
+const defaultCards = [
+  {id:1, category:"OS・Linux", question:"chmodコマンドの役割は？", answer:"ファイルやディレクトリのアクセス権限（パーミッション）を変更するコマンド。例：chmod 755 sample.sh", correct:0, wrong:0},
+  {id:2, category:"OS・Linux", question:"pwdコマンドの役割は？", answer:"現在作業しているディレクトリ（カレントディレクトリ）の絶対パスを表示する。", correct:0, wrong:0},
+  {id:3, category:"OS・Linux", question:"lsコマンドの役割は？", answer:"ディレクトリ内のファイルやディレクトリの一覧を表示する。", correct:0, wrong:0},
+  {id:4, category:"ネットワーク", question:"IPアドレスとは？", answer:"ネットワーク上の機器やインターフェースを識別するための論理的なアドレス。", correct:0, wrong:0},
+  {id:5, category:"データベース・SQL", question:"SQLとは？", answer:"リレーショナルデータベースの定義・操作・制御などに用いる言語。", correct:0, wrong:0},
+  {id:6, category:"プログラミング・情報処理", question:"アルゴリズムとは？", answer:"問題を解決するための、明確な手順や処理の組み合わせ。", correct:0, wrong:0}
+];
+let cards = loadCards();
+let current = null;
+let answered = false;
+let queue = [];
+
+function loadCards() {
+  try {
+    const saved = localStorage.getItem(STORAGE_KEY);
+    return saved ? JSON.parse(saved) : defaultCards;
+  } catch { return defaultCards; }
+}
+function save() { localStorage.setItem(STORAGE_KEY, JSON.stringify(cards)); }
+function shuffle(items) {
+  const a = [...items];
+  for (let i=a.length-1;i>0;i--) { const j=Math.floor(Math.random()*(i+1)); [a[i],a[j]]=[a[j],a[i]]; }
+  return a;
+}
+function updateStats() {
+  const c = cards.reduce((s,x)=>s+x.correct,0);
+  const w = cards.reduce((s,x)=>s+x.wrong,0);
+  document.getElementById("totalCount").textContent = cards.length;
+  document.getElementById("correctCount").textContent = c;
+  document.getElementById("rate").textContent = c+w ? Math.round(c/(c+w)*100)+"%" : "—";
+}
+function candidates() {
+  const cat = document.getElementById("categoryFilter").value;
+  const mode = document.getElementById("mode").value;
+  return cards.filter(x => (cat==="all" || x.category===cat) && (mode!=="weak" || x.wrong>x.correct));
+}
+function nextQuestion() {
+  const pool = candidates();
+  if (!pool.length) {
+    current=null;
+    document.getElementById("questionText").textContent = cards.length ? "該当する問題がありません" : "問題を登録してください";
+    document.getElementById("categoryTag").textContent = "出題なし";
+    document.getElementById("questionNumber").textContent = "";
+    document.getElementById("answerBox").classList.add("hidden");
+    document.getElementById("showBtn").disabled = true;
+    document.getElementById("rightBtn").disabled = true;
+    document.getElementById("wrongBtn").disabled = true;
+    return;
+  }
+  if (!queue.length || !queue.some(id=>pool.some(x=>x.id===id))) queue = shuffle(pool.map(x=>x.id));
+  const id = queue.shift();
+  current = pool.find(x=>x.id===id) || pool[0];
+  answered=false;
+  document.getElementById("categoryTag").textContent=current.category;
+  document.getElementById("questionText").textContent=current.question;
+  document.getElementById("questionNumber").textContent=`正解 ${current.correct}回 / 不正解 ${current.wrong}回`;
+  document.getElementById("answerBox").textContent=current.answer;
+  document.getElementById("answerBox").classList.add("hidden");
+  document.getElementById("showBtn").disabled=false;
+  document.getElementById("rightBtn").disabled=true;
+  document.getElementById("wrongBtn").disabled=true;
+  document.getElementById("feedback").textContent="";
+}
+function reveal() {
+  if (!current) return;
+  document.getElementById("answerBox").classList.remove("hidden");
+  document.getElementById("rightBtn").disabled=false;
+  document.getElementById("wrongBtn").disabled=false;
+  document.getElementById("showBtn").disabled=true;
+}
+function grade(isCorrect) {
+  if (!current || answered) return;
+  answered=true;
+  if (isCorrect) current.correct++; else current.wrong++;
+  save(); updateStats();
+  document.getElementById("feedback").textContent = isCorrect ? "正解として記録しました！" : "復習対象として記録しました。";
+  document.getElementById("rightBtn").disabled=true;
+  document.getElementById("wrongBtn").disabled=true;
+  document.getElementById("showBtn").disabled=true;
+}
+function renderList() {
+  const list=document.getElementById("cardList");
+  list.innerHTML="";
+  if (!cards.length) { list.textContent="登録された問題はありません。"; return; }
+  cards.forEach(card=>{
+    const item=document.createElement("div"); item.className="card-item";
+    const info=document.createElement("div");
+    const title=document.createElement("strong"); title.textContent=card.question;
+    const meta=document.createElement("small"); meta.textContent=`${card.category} ・ 正解${card.correct} / 不正解${card.wrong}`;
+    info.append(title,meta);
+    const del=document.createElement("button"); del.textContent="削除";
+    del.addEventListener("click",()=>{ if(confirm("この問題を削除しますか？")) { cards=cards.filter(x=>x.id!==card.id); save(); renderList(); updateStats(); nextQuestion(); }});
+    item.append(info,del); list.append(item);
+  });
+}
+document.querySelectorAll("[data-tab]").forEach(btn=>btn.addEventListener("click",()=>{
+  document.querySelectorAll("[data-tab]").forEach(b=>b.classList.toggle("active",b===btn));
+  document.getElementById("study").classList.toggle("hidden",btn.dataset.tab!=="study");
+  document.getElementById("manage").classList.toggle("hidden",btn.dataset.tab!=="manage");
+}));
+document.getElementById("nextBtn").addEventListener("click",nextQuestion);
+document.getElementById("showBtn").addEventListener("click",reveal);
+document.getElementById("rightBtn").addEventListener("click",()=>grade(true));
+document.getElementById("wrongBtn").addEventListener("click",()=>grade(false));
+document.getElementById("categoryFilter").addEventListener("change",()=>{queue=[];nextQuestion();});
+document.getElementById("mode").addEventListener("change",()=>{queue=[];nextQuestion();});
+document.getElementById("cardForm").addEventListener("submit",e=>{
+  e.preventDefault();
+  cards.push({id:Date.now(),category:document.getElementById("category").value,question:document.getElementById("question").value.trim(),answer:document.getElementById("answer").value.trim(),correct:0,wrong:0});
+  save(); e.target.reset(); renderList(); updateStats(); queue=[]; nextQuestion();
+  alert("問題を登録しました！");
+});
+document.getElementById("exportBtn").addEventListener("click",()=>{
+  const blob=new Blob([JSON.stringify(cards,null,2)],{type:"application/json"});
+  const url=URL.createObjectURL(blob); const a=document.createElement("a");
+  a.href=url; a.download="it-vocabulary-backup.json"; a.click(); URL.revokeObjectURL(url);
+});
+updateStats(); renderList(); nextQuestion();
+</script>
+</body>
+</html>
