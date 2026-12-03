@@ -416,8 +416,6 @@ async function renderRichText(element, rawText) {
     }
   }
 }
-async function showStudyImage(elementId,imageId) {
-
 
 // Markdown・LaTeX表示
 async function renderRichText(element, rawText) {
@@ -514,8 +512,8 @@ async function nextQuestion() {
 
     document.getElementById("answerBox").classList.add("hidden");
 
-    document.getElementById("questionStudyImage").classList.add("hidden");
-    document.getElementById("answerStudyImage").classList.add("hidden");
+    await showStudyImage("questionStudyImage", null);
+    await showStudyImage("answerStudyImage", null);
 
     document.getElementById("showBtn").disabled = true;
     document.getElementById("rightBtn").disabled = true;
@@ -548,7 +546,6 @@ async function nextQuestion() {
     `正解 ${current.correct || 0}回 / 不正解 ${current.wrong || 0}回`;
 
   document.getElementById("answerText").innerHTML = "";
-
   document.getElementById("answerBox").classList.add("hidden");
 
   document.getElementById("showBtn").disabled = false;
@@ -590,6 +587,8 @@ async function reveal() {
   document.getElementById("wrongBtn").disabled = false;
   document.getElementById("showBtn").disabled = true;
 }
+
+  
 
 function grade(isCorrect) {
   if(!current||answered)return;
