@@ -28,8 +28,64 @@ button:disabled { opacity:.45; cursor:not-allowed; }
 .stat span,.muted { color:#667085; font-size:.88rem; }
 .tag { display:inline-block; background:#eaf0ff; color:#244b9b; border-radius:99px; padding:4px 9px; font-size:.78rem; }
 .question { min-height:145px; display:flex; flex-direction:column; align-items:center; justify-content:center; text-align:center; padding:22px 8px; }
-.question h2 { font-size:clamp(1.6rem,5vw,2.35rem); margin:12px 0; overflow-wrap:anywhere; }
-.answer { background:#f2f5fa; padding:16px; border-radius:10px; line-height:1.7; margin:10px 0 16px; white-space:pre-wrap; overflow-wrap:anywhere; }
+.question-content {
+  width:100%;
+  text-align:left;
+  font-size:1.05rem;
+  line-height:1.8;
+  overflow-wrap:anywhere;
+}
+
+.question-content h1,
+.question-content h2,
+.answer h1,
+.answer h2 {
+  font-size:1.25rem;
+  margin:12px 0;
+}
+
+.question-content pre,
+.answer pre {
+  background:#172033;
+  color:#f1f5f9;
+  padding:14px;
+  border-radius:8px;
+  overflow-x:auto;
+  white-space:pre;
+}
+
+.question-content code,
+.answer code {
+  background:#edf0f5;
+  padding:2px 5px;
+  border-radius:4px;
+}
+
+.question-content pre code,
+.answer pre code {
+  background:transparent;
+  padding:0;
+  color:inherit;
+}
+
+.question-content blockquote,
+.answer blockquote {
+  border-left:4px solid #2457c5;
+  padding-left:12px;
+  color:#667085;
+  margin-left:0;
+}
+
+.answer {
+  white-space:normal;
+  overflow-wrap:anywhere;
+  line-height:1.8;
+}
+
+.answer img,
+.question-content img {
+  max-width:100%;
+}
 .actions { display:flex; gap:8px; justify-content:center; flex-wrap:wrap; margin-top:12px; }
 .row { display:flex; gap:10px; align-items:center; flex-wrap:wrap; }
 .row > * { flex:1; min-width:140px; }
@@ -53,6 +109,28 @@ textarea { min-height:90px; resize:vertical; }
 .category-item small { color:#667085; }
 @media(max-width:560px) { .stats { grid-template-columns:1fr 1fr; } .panel { padding:15px; } .card-item { align-items:flex-start; } }
 </style>
+<script>
+window.MathJax = {
+  tex: {
+    inlineMath: [['\\(', '\\)'], ['$','$']],
+    displayMath: [['\\[', '\\]'], ['$$', '$$']],
+    processEscapes: true
+  },
+  options: {
+    skipHtmlTags: [
+      'script', 'noscript', 'style',
+      'textarea', 'pre', 'code'
+    ]
+  },
+  startup: {
+    typeset: false
+  }
+};
+</script>
+
+<script src="https://cdn.jsdelivr.net/npm/marked/marked.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/dompurify@3/dist/purify.min.js"></script>
+<script src="https://cdn.jsdelivr.net/npm/mathjax@3/es5/tex-chtml.js"></script>
 </head>
 <body>
 <header>
@@ -82,7 +160,9 @@ textarea { min-height:90px; resize:vertical; }
       </div>
       <div class="question">
         <span id="categoryTag" class="tag">準備中</span>
-        <h2 id="questionText">問題を登録してください</h2>
+        <div id="questionText" class="question-content">
+  　　　　問題を登録してください
+        </div>
         <img id="questionStudyImage" class="study-image hidden" alt="問題の画像">
         <p id="questionNumber" class="muted"></p>
       </div>
@@ -116,8 +196,13 @@ textarea { min-height:90px; resize:vertical; }
       <form id="cardForm">
         <label for="category">分野</label>
         <select id="category" required></select>
-        <label for="question">問題・用語</label>
-        <input id="question" placeholder="例：ベルヌーイの定理を説明せよ" required>
+       <label for="question">問題・用語</label>
+　　　 <textarea
+       id="question"
+       rows="3"
+       placeholder="問題を入力してください。Markdown・LaTeX対応"
+       required
+       ></textarea>
         <label>問題に画像を追加（任意）</label>
         <div class="image-zone" id="questionImageZone" tabindex="0">
           <strong>ここをクリックして Ctrl + V で画像を貼り付け</strong>
@@ -312,7 +397,75 @@ function candidates() {
   const cat=document.getElementById("categoryFilter").value,mode=document.getElementById("mode").value;
   return cards.filter(x=>(cat==="all"||x.category===cat)&&(mode!=="weak"||(x.wrong||0)>(x.correct||0)));
 }
+async function renderRichText(element, rawText) {
+  const source = String(rawText ?? "");
+
+  if (window.MathJax?.typesetClear) {
+    MathJax.typesetClear([element]);
+  }
+
+  const html = marked.parse(source);
+
+  element.innerHTML = DOMPurify.sanitize(html);
+
+  if (window.MathJax?.typesetPromise) {
+    try {
+      await MathJax.typesetPromise([element]);
+    } catch (error) {
+      console.error("数式の描画に失敗しました", error);
+    }
+  }
+}
 async function showStudyImage(elementId,imageId) {
+async function renderRichText(element, rawText) {
+  const source = String(rawText ?? "");
+
+  if (window.MathJax?.typesetClear) {
+    MathJax.typesetClear([element]);
+  }
+
+  // 数式を一時的に保護する
+  const formulas = [];
+
+  const protectedSource = source.replace(
+    /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$/g,
+    match => {
+      const token = `MATHPLACEHOLDER${formulas.length}TOKEN`;
+      formulas.push(match);
+      return token;
+    }
+  );
+
+  // Markdown変換
+  const html = marked.parse(protectedSource);
+
+  // HTMLを安全化
+  let safeHtml = DOMPurify.sanitize(html);
+
+  // 数式を元に戻す
+  formulas.forEach((formula, i) => {
+    const escaped = formula
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    safeHtml = safeHtml.replace(
+      `MATHPLACEHOLDER${i}TOKEN`,
+      escaped
+    );
+  });
+
+  element.innerHTML = safeHtml;
+
+  // MathJaxで数式描画
+  if (window.MathJax?.typesetPromise) {
+    try {
+      await MathJax.typesetPromise([element]);
+    } catch (error) {
+      console.error("数式の描画に失敗しました", error);
+    }
+  }
+}
   const img=document.getElementById(elementId);
   img.classList.add("hidden");img.removeAttribute("src");
   if(!imageId)return;
@@ -335,7 +488,10 @@ async function nextQuestion() {
   if(!queue.length||!queue.some(id=>pool.some(x=>x.id===id)))queue=shuffle(pool.map(x=>x.id));
   const id=queue.shift();current=pool.find(x=>x.id===id)||pool[0];answered=false;
   document.getElementById("categoryTag").textContent=current.category;
-  document.getElementById("questionText").textContent=current.question;
+  await renderRichText(
+  document.getElementById("questionText"),
+  current.question
+);
   document.getElementById("questionNumber").textContent=`正解 ${current.correct||0}回 / 不正解 ${current.wrong||0}回`;
   document.getElementById("answerText").textContent=current.answer;
   document.getElementById("answerBox").classList.add("hidden");
@@ -346,11 +502,25 @@ async function nextQuestion() {
   document.getElementById("answerStudyImage").classList.add("hidden");
 }
 async function reveal() {
-  if(!current)return;
-  document.getElementById("answerBox").classList.remove("hidden");
-  await showStudyImage("answerStudyImage",current.answerImageId);
-  document.getElementById("rightBtn").disabled=false;document.getElementById("wrongBtn").disabled=false;
-  document.getElementById("showBtn").disabled=true;
+  if (!current) return;
+
+  const answerBox = document.getElementById("answerBox");
+
+  answerBox.classList.remove("hidden");
+
+  await renderRichText(
+    document.getElementById("answerText"),
+    current.answer
+  );
+
+  await showStudyImage(
+    "answerStudyImage",
+    current.answerImageId
+  );
+
+  document.getElementById("rightBtn").disabled = false;
+  document.getElementById("wrongBtn").disabled = false;
+  document.getElementById("showBtn").disabled = true;
 }
 function grade(isCorrect) {
   if(!current||answered)return;
@@ -401,18 +571,30 @@ document.getElementById("categoryFilter").addEventListener("change",()=>{queue=[
 document.getElementById("mode").addEventListener("change",()=>{queue=[];nextQuestion();});
 setupImageZone("question");setupImageZone("answer");
 
-document.getElementById("cardForm").addEventListener("submit",async e=>{
+render,async e=>{
   e.preventDefault();
   const submit=e.submitter;submit.disabled=true;
   try{
     const questionImageId=pendingImages.question?await saveImage(pendingImages.question.blob):null;
     const answerImageId=pendingImages.answer?await saveImage(pendingImages.answer.blob):null;
-    cards.push({
-      id:Date.now(),category:document.getElementById("category").value,
-      question:document.getElementById("question").value.trim(),
-      answer:document.getElementById("answer").value.trim(),
-      questionImageId,answerImageId,correct:0,wrong:0
-    });
+const questionRaw = document.getElementById("question").value;
+const answerRaw = document.getElementById("answer").value;
+
+if (!questionRaw.trim() || !answerRaw.trim()) {
+  alert("問題と解答を入力してください。");
+  return;
+}
+
+cards.push({
+  id: Date.now(),
+  category: document.getElementById("category").value,
+  question: questionRaw,
+  answer: answerRaw,
+  questionImageId,
+  answerImageId,
+  correct: 0,
+  wrong: 0
+});
     save();e.target.reset();setImagePreview("question",null);setImagePreview("answer",null);
     renderAll();queue=[];nextQuestion();alert("問題を登録しました！");
   }catch(err){console.error(err);alert("保存に失敗しました。ブラウザのストレージ容量や設定を確認してください。");}
