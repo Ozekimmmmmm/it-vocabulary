@@ -459,6 +459,79 @@ async function renderRichText(element, rawText) {
   }
 }
 
+  
+// 学習画面の画像URL管理
+const studyImageUrls = {};
+
+// 学習画面の画像表示
+async function showStudyImage(elementId, imageId) {
+  const img = document.getElementById(elementId);
+
+  if (studyImageUrls[elementId]) {
+    URL.revokeObjectURL(studyImageUrls[elementId]);
+    delete studyImageUrls[elementId];
+  }
+
+  img.classList.add("hidden");
+  img.removeAttribute("src");
+
+  if (!imageId) return;
+
+  try {
+    const blob = await getImage(imageId);
+
+    if (blob) {
+      const url = URL.createObjectURL(blob);
+      studyImageUrls[elementId] = url;
+      img.src = url;
+      img.classList.remove("hidden");
+    }
+  } catch (error) {
+    console.error("画像を読み込めませんでした", error);
+  }
+}
+
+// 次の問題を表示
+async function nextQuestion() {
+  const pool = candidates();
+
+  if (!pool.length) {
+    current = null;
+
+    document.getElementById("questionText").textContent =
+      cards.length ? "該当する問題がありません" : "問題を登録してください";
+
+    document.getElementById("categoryTag").textContent = "出題なし";
+    document.getElementById("questionNumber").textContent = "";
+
+    document.getElementById("answerBox").classList.add("hidden");
+
+    await showStudyImage("questionStudyImage", null);
+    await showStudyImage("answerStudyImage", null);
+
+    document.getElementById("showBtn").disabled = true;
+    document.getElementById("rightBtn").disabled = true;
+    document.getElementById("wrongBtn").disabled = true;
+
+    return;
+  }
+
+  // 出題キューを作成
+  if (
+    !queue.length ||
+    !queue.some(id => pool.some(card => card.id === id))
+  ) {
+    queue = shuffle(pool.map(card => card.id));
+  }
+
+  const id = queue.shift();
+
+  current = pool.find(card => card.id === id) || pool[0];
+  answered = false;
+
+  document.getElementById("categoryTag").textContent = current.category;
+
+  await renderRichText(
     document.getElementById("questionText"),
     current.question
   );
@@ -486,7 +559,6 @@ async function renderRichText(element, rawText) {
   );
 }
 
-// 答えを表示
 async function reveal() {
   if (!current || answered) return;
 
