@@ -397,40 +397,24 @@ function candidates() {
   const cat=document.getElementById("categoryFilter").value,mode=document.getElementById("mode").value;
   return cards.filter(x=>(cat==="all"||x.category===cat)&&(mode!=="weak"||(x.wrong||0)>(x.correct||0)));
 }
-async function renderRichText(element, rawText) {
-  const source = String(rawText ?? "");
 
-  if (window.MathJax?.typesetClear) {
-    MathJax.typesetClear([element]);
-  }
 
-  const html = marked.parse(source);
-
-  element.innerHTML = DOMPurify.sanitize(html);
-
-  if (window.MathJax?.typesetPromise) {
-    try {
-      await MathJax.typesetPromise([element]);
-    } catch (error) {
-      console.error("数式の描画に失敗しました", error);
-    }
-  }
-}
 
 // Markdown・LaTeX表示
 async function renderRichText(element, rawText) {
   const source = String(rawText ?? "");
 
+  // 前回の数式描画をクリア
   if (window.MathJax?.typesetClear) {
     MathJax.typesetClear([element]);
   }
 
-  // 数式を保護
+  // LaTeX数式を一時的に保護
   const formulas = [];
 
   const protectedSource = source.replace(
     /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+\$/g,
-    match => {
+    (match) => {
       const token = `MATHPLACEHOLDER${formulas.length}TOKEN`;
       formulas.push(match);
       return token;
@@ -439,24 +423,27 @@ async function renderRichText(element, rawText) {
 
   // Markdown変換
   const html = marked.parse(protectedSource);
+
+  // HTMLの安全化
   let safeHtml = DOMPurify.sanitize(html);
 
-  // 数式を復元
+  // 数式をHTMLに戻す
   formulas.forEach((formula, i) => {
-    const escaped = formula
-      .replace(/&/g, "&amp;")
-      .replace(/</g, "&lt;")
-      .replace(/>/g, "&gt;");
+    const token = `MATHPLACEHOLDER${i}TOKEN`;
 
     safeHtml = safeHtml.replace(
-      `MATHPLACEHOLDER${i}TOKEN`,
-      escaped
+      token,
+      formula
+        .replace(/&/g, "&amp;")
+        .replace(/</g, "&lt;")
+        .replace(/>/g, "&gt;")
     );
   });
 
+  // HTMLを反映
   element.innerHTML = safeHtml;
 
-  // MathJax描画
+  // MathJaxで数式を描画
   if (window.MathJax?.typesetPromise) {
     try {
       await MathJax.typesetPromise([element]);
@@ -465,6 +452,7 @@ async function renderRichText(element, rawText) {
     }
   }
 }
+
 
 // 学習画面の画像URL管理
 const studyImageUrls = {};
