@@ -400,20 +400,24 @@ function candidates() {
 
 
 
+
 // Markdown・LaTeX表示
 async function renderRichText(element, rawText) {
   const source = String(rawText ?? "");
 
-  // 前回の数式描画をクリア
+  // 前回のMathJax描画を解除
   if (window.MathJax?.typesetClear) {
     MathJax.typesetClear([element]);
   }
 
-  // LaTeX数式を一時的に保護
+  // LaTeX数式を一時保護
   const formulas = [];
 
+  const mathPattern =
+    /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+\$/g;
+
   const protectedSource = source.replace(
-    /\\\[[\s\S]*?\\\]|\\\([\s\S]*?\\\)|\$\$[\s\S]*?\$\$|\$(?!\$)[^\n$]+\$/g,
+    mathPattern,
     (match) => {
       const token = `MATHPLACEHOLDER${formulas.length}TOKEN`;
       formulas.push(match);
@@ -422,110 +426,39 @@ async function renderRichText(element, rawText) {
   );
 
   // Markdown変換
-  const html = marked.parse(protectedSource);
-
-  // HTMLの安全化
-  let safeHtml = DOMPurify.sanitize(html);
-
-  // 数式をHTMLに戻す
-  formulas.forEach((formula, i) => {
-    const token = `MATHPLACEHOLDER${i}TOKEN`;
-
-    safeHtml = safeHtml.replace(
-      token,
-      formula
-        .replace(/&/g, "&amp;")
-        .replace(/</g, "&lt;")
-        .replace(/>/g, "&gt;")
-    );
+  const html = marked.parse(protectedSource, {
+    breaks: true,
+    gfm: true
   });
 
-  // HTMLを反映
+  // HTMLを安全化
+  let safeHtml = DOMPurify.sanitize(html);
+
+  // 数式をHTMLエスケープして復元
+  formulas.forEach((formula, index) => {
+    const token = `MATHPLACEHOLDER${index}TOKEN`;
+
+    const escapedFormula = formula
+      .replace(/&/g, "&amp;")
+      .replace(/</g, "&lt;")
+      .replace(/>/g, "&gt;");
+
+    safeHtml = safeHtml.split(token).join(escapedFormula);
+  });
+
+  // HTML反映
   element.innerHTML = safeHtml;
 
-  // MathJaxで数式を描画
+  // MathJaxで数式描画
   if (window.MathJax?.typesetPromise) {
     try {
       await MathJax.typesetPromise([element]);
     } catch (error) {
-      console.error("数式の描画に失敗しました", error);
+      console.error("MathJax描画エラー:", error);
     }
   }
 }
 
-
-// 学習画面の画像URL管理
-const studyImageUrls = {};
-
-// 学習画面の画像表示
-async function showStudyImage(elementId, imageId) {
-  const img = document.getElementById(elementId);
-
-  if (studyImageUrls[elementId]) {
-    URL.revokeObjectURL(studyImageUrls[elementId]);
-    delete studyImageUrls[elementId];
-  }
-
-  img.classList.add("hidden");
-  img.removeAttribute("src");
-
-  if (!imageId) return;
-
-  try {
-    const blob = await getImage(imageId);
-
-    if (blob) {
-      const url = URL.createObjectURL(blob);
-      studyImageUrls[elementId] = url;
-      img.src = url;
-      img.classList.remove("hidden");
-    }
-  } catch (error) {
-    console.error("画像を読み込めませんでした", error);
-  }
-}
-
-// 次の問題を表示
-async function nextQuestion() {
-  const pool = candidates();
-
-  if (!pool.length) {
-    current = null;
-
-    document.getElementById("questionText").textContent =
-      cards.length ? "該当する問題がありません" : "問題を登録してください";
-
-    document.getElementById("categoryTag").textContent = "出題なし";
-    document.getElementById("questionNumber").textContent = "";
-
-    document.getElementById("answerBox").classList.add("hidden");
-
-    await showStudyImage("questionStudyImage", null);
-    await showStudyImage("answerStudyImage", null);
-
-    document.getElementById("showBtn").disabled = true;
-    document.getElementById("rightBtn").disabled = true;
-    document.getElementById("wrongBtn").disabled = true;
-
-    return;
-  }
-
-  // 出題キューを作成
-  if (
-    !queue.length ||
-    !queue.some(id => pool.some(card => card.id === id))
-  ) {
-    queue = shuffle(pool.map(card => card.id));
-  }
-
-  const id = queue.shift();
-
-  current = pool.find(card => card.id === id) || pool[0];
-  answered = false;
-
-  document.getElementById("categoryTag").textContent = current.category;
-
-  await renderRichText(
     document.getElementById("questionText"),
     current.question
   );
